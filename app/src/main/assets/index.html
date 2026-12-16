@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>O‘zbekiston Super Haydovchi</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#78c9ed;font-family:Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 4px #123;font-weight:bold}
+#brand{position:absolute;top:12px;left:14px;font-size:clamp(16px,3vw,25px)}#speed{position:absolute;right:15px;top:12px;text-align:right;font-size:clamp(16px,3vw,24px)}
+#hint{position:absolute;top:55px;left:14px;font-size:12px;opacity:.9}
+.controls{position:absolute;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:auto}
+.pad{display:flex;gap:10px;align-items:end}.btn{border:2px solid #ffffffa8;background:#172b46a8;color:white;border-radius:18px;min-width:66px;height:62px;font-size:17px;font-weight:bold;box-shadow:0 4px 0 #07162966;touch-action:none}.btn:active,.btn.down{background:#f29d28}
+#gas{height:78px;min-width:78px;background:#238b48d9}#brake{background:#b83232d9}
+#start{position:absolute;inset:0;background:#07162999;display:flex;align-items:center;justify-content:center;pointer-events:auto}
+.panel{background:#10243beF;color:white;text-align:center;padding:25px;border-radius:22px;width:min(88%,390px);box-shadow:0 10px 35px #0008}.panel h1{margin:0 0 8px;font-size:26px}.panel p{line-height:1.5;color:#d9e8f7}.panel button{border:0;background:#20a45a;color:white;font-size:20px;font-weight:bold;padding:14px 36px;border-radius:14px}
+#carname{font-size:13px;color:#ffd66b}
+</style></head><body>
+<canvas id="game"></canvas><div id="hud"><div id="brand">🇺🇿 SUPER HAYDOVCHI</div><div id="speed">0 km/soat</div><div id="hint">Toshkent ko‘chalari • Offline</div><div class="controls"><div class="pad"><button class="btn" data-key="left">◀</button><button class="btn" data-key="right">▶</button></div><div class="pad"><button class="btn" id="brake" data-key="brake">TORMOZ</button><button class="btn" id="gas" data-key="gas">GAZ</button></div></div></div>
+<div id="start"><div class="panel"><h1>O‘zbekiston Super Haydovchi</h1><p>3D uslubidagi shahar yo‘llarida mashina haydang!<br>Gaz bosing, rulni boshqaring va yo‘ldagi mashinalardan qoching.</p><div id="carname">COBALT • 1-daraja</div><br><button id="play">O‘YINNI BOSHLASH</button></div></div>
+<script>
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d'),speedEl=document.getElementById('speed'),start=document.getElementById('start');
+let W=0,H=0,dpr=1,playing=false,speed=0,steer=0,offset=0,distance=0,last=0,score=0,traffic=[];
+const keys={left:false,right:false,gas:false,brake:false};
+function resize(){dpr=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('down')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('down')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,off))});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key==='s')keys.brake=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key==='s')keys.brake=false});
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);points.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fill()}
+function roadY(t){return H*.38+t*H*.75}function roadHalf(t){return W*(.075+t*.39)}
+function drawCar(x,y,w,h,color,player=false){ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(x,y+h*.9,w*.7,h*.16,0,0,Math.PI*2);ctx.fill();poly([[x-w*.5,y+h*.25],[x-w*.42,y],[x-w*.25,y-h*.18],[x+w*.25,y-h*.18],[x+w*.42,y],[x+w*.5,y+h*.25],[x+w*.46,y+h*.8],[x-w*.46,y+h*.8]],color);poly([[x-w*.27,y],[x-w*.17,y-h*.12],[x+w*.17,y-h*.12],[x+w*.27,y]],'#a9d9e9');ctx.fillStyle='#171b22';ctx.fillRect(x-w*.49,y+h*.45,w*.12,h*.26);ctx.fillRect(x+w*.37,y+h*.45,w*.12,h*.26);ctx.fillStyle=player?'#ffe66a':'#ffdfc0';ctx.fillRect(x-w*.35,y+h*.68,w*.16,h*.08);ctx.fillRect(x+w*.19,y+h*.68,w*.16,h*.08)}
+function scenery(t,x){let y=roadY(t),s=.2+t*1.3;ctx.fillStyle=tint(t);ctx.fillRect(x,y-75*s,42*s,75*s);ctx.fillStyle='#d8c5a0';for(let i=0;i<3;i++)ctx.fillRect(x+7*s+i*11*s,y-62*s,6*s,9*s)}
+function tint(t){return t>.5?'#c5a37b':'#c6b08c'}
+function draw(){ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H*.55);sky.addColorStop(0,'#64b9e8');sky.addColorStop(1,'#d7efff');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H*.55);ctx.fillStyle='#70ad59';ctx.fillRect(0,H*.38,W,H*.62);
+poly([[W*.43,H*.38],[W*.57,H*.38],[W*1.02,H],[W*-.02,H]],'#45494d');poly([[W*.415,H*.38],[W*.43,H*.38],[W*.08,H],'#bdb8a8'],);poly([[W*.57,H*.38],[W*.585,H*.38],[W*.92,H],'#bdb8a8']);
+for(let i=0;i<9;i++){let t=((i/9+offset*.0007)%1);let y=roadY(t),half=roadHalf(t);let side=W*.5-half-25;scenery(t,W*.5-half-70*t-25);scenery(t,W*.5+half+20*t);ctx.fillStyle='#f7f1d1';let dash=3+t*13;ctx.fillRect(W*.5-dash/2,y,dash,2+t*8)}
+// distant skyline
+for(let i=0;i<12;i++){let x=i*W/11;ctx.fillStyle=i%2?'#c8b89d':'#b7a78f';ctx.fillRect(x,H*.32, W*.035,H*.09)}
+traffic.forEach(a=>{let t=a.z;let x=W*.5+a.lane*roadHalf(t),y=roadY(t);drawCar(x,y,12+t*45,18+t*70,a.color)});
+drawCar(W*.5+steer*W*.28,H*.78,W*.12,H*.18,'#1674bd',true);
+}
+function tintRoad(){}
+function update(dt){if(!playing)return;speed+=keys.gas?36*dt:-12*dt;if(keys.brake)speed-=60*dt;speed=Math.max(0,Math.min(150,speed));steer+=(keys.left?-1:keys.right?1:0)*dt*1.8;steer*=Math.pow(.88,dt*60);steer=Math.max(-1.15,Math.min(1.15,steer));offset+=speed*dt;distance+=speed*dt/3;score=Math.floor(distance);if(Math.random()<dt*(.25+speed/120)){traffic.push({z:.05,lane:(Math.random()-.5)*1.35,color:['#d94436','#eeeeee','#e7b82d','#333c4c'][Math.floor(Math.random()*4)]})}traffic.forEach(a=>a.z+=dt*(.12+speed/550));traffic=traffic.filter(a=>a.z<1.3);for(const a of traffic){if(a.z>.78&&a.z<.96&&Math.abs(a.lane-steer*.65)<.22&&speed>35){speed*=.45; a.z=1.4}}speedEl.textContent=Math.round(speed)+' km/soat • '+score+' m'}
+function frame(ts){let dt=Math.min((ts-last)/1000||0,.04);last=ts;update(dt);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+document.getElementById('play').onclick=()=>{playing=true;start.style.display='none';last=performance.now()};
+})();
+</script></body></html>
